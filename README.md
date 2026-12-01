@@ -1,5 +1,8 @@
 # 高频截止点 / EAR//DOCTOR
 
+> **在线试用**：<https://zhujunweishanghai.github.io/ear-doctor/>
+> 手机直接打开，无需同一网络。建议戴耳机、用系统浏览器（Safari / Chrome）。
+
 对标 SoundGym Doctor（<https://www.soundgym.co/account/doctor>）的微信公众号可复现版本。
 它其实只做一件事：**让用户找到左右耳各自能听到的最高频率，再换算成一个可比较的说法。**
 
