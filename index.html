@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<title>高频截止点 / HIGH-FREQUENCY CUTOFF</title>
+<style>
+:root{
+  --bg:#000;--fg:#fff;--mid:#8c8c8c;--dim:#5a5a5a;
+  --line:rgba(255,255,255,.18);--line-soft:rgba(255,255,255,.09);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+html{overscroll-behavior-y:contain}
+body{
+  font-family:var(--sans);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+
+#app{
+  position:relative;max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;
+  padding:calc(22px + env(safe-area-inset-top,0px)) 24px calc(26px + var(--safe-b));
+  display:flex;flex-direction:column;overflow-x:clip;overflow-y:visible;
+}
+.corner{position:fixed;width:12px;height:12px;pointer-events:none;z-index:5;opacity:.55}
+.corner.tl{top:14px;left:14px;border-left:1px solid #fff;border-top:1px solid #fff}
+.corner.tr{top:14px;right:14px;border-right:1px solid #fff;border-top:1px solid #fff}
+.corner.bl{bottom:14px;left:14px;border-left:1px solid #fff;border-bottom:1px solid #fff}
+.corner.br{bottom:14px;right:14px;border-right:1px solid #fff;border-bottom:1px solid #fff}
+
+.screen{display:none;flex:1;flex-direction:column;position:relative}
+.screen.on{display:flex}
+
+.hud{
+  display:flex;align-items:center;justify-content:space-between;
+  font:10.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);
+  text-transform:uppercase;padding-bottom:14px;border-bottom:1px solid var(--line-soft);
+}
+.hud b{color:#fff;font-weight:500}
+.hud .sl{color:#4a4a4a;margin:0 6px}
+.spacer{flex:1}
+
+/* 开始页 */
+.eyebrow{font:10px/1 var(--mono);letter-spacing:.26em;color:var(--dim);text-transform:uppercase;margin:0 0 18px}
+h1{font-family:var(--sans);font-size:44px;line-height:1.06;margin:0;font-weight:700;letter-spacing:-.035em}
+.h1en{font:11px/1 var(--mono);letter-spacing:.3em;color:var(--dim);margin:14px 0 0;text-transform:uppercase}
+.lead{font-size:13.5px;line-height:1.85;color:#a8a8a8;margin:22px 0 0;max-width:34em}
+.lead b{color:#e2e2e2;font-weight:500}
+
+.spec{margin:26px 0 0;border-top:1px solid var(--line)}
+.spec > div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.spec dt{font:10px/1.4 var(--mono);letter-spacing:.16em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+.spec dd{margin:0;font:11.5px/1.4 var(--mono);color:#d0d0d0;text-align:right}
+
+.linkblock{margin-top:24px}
+.linklabel{font:10px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--line)}
+.seg button{
+  flex:1;padding:13px 8px;background:transparent;border:0;border-right:1px solid var(--line);
+  color:#8a8a8a;font:12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;transition:background .12s,color .12s;
+}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#fff;color:#000}
+.linkhint{font-size:11.5px;line-height:1.75;color:var(--dim);margin:10px 0 0;min-height:40px}
+
+.btn-p{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  padding:19px 20px;border:0;background:#fff;color:#000;font-size:15px;font-weight:600;letter-spacing:.04em;
+  transition:background .12s;
+}
+.btn-p .en{font:10px/1 var(--mono);letter-spacing:.22em;opacity:.55}
+.btn-p:active{background:#b8b8b8}
+.btn-o{
+  display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px;
+  border:1px solid var(--line);background:transparent;color:#d8d8d8;font-size:13.5px;transition:background .12s,color .12s;
+}
+.btn-o:active{background:#fff;color:#000;border-color:#fff}
+.btn-t{display:block;width:100%;padding:14px;border:0;background:transparent;color:var(--dim);font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.btn-t:active{color:#fff}
+.legal{font-size:10.5px;line-height:1.8;color:#3f3f3f;margin:16px 0 0}
+.legal b{color:#6a6a6a;font-weight:400}
+
+/* 校准页 */
+.calib-freq{font:500 68px/1 var(--mono);letter-spacing:-.045em;color:#2e2e2e;transition:color .2s;margin:0}
+.calib-freq.live{color:#fff}
+.calib-freq .u{font-size:22px;letter-spacing:0;margin-left:6px;color:#5a5a5a}
+.status{font:10.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase;margin:14px 0 0;height:14px}
+h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
+.body-t{font-size:13px;line-height:1.85;color:#8f8f8f;margin:14px 0 0}
+
+/* 测试页 */
+.ch{display:flex;align-items:center;gap:10px;font:10.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+.ch .dot{width:5px;height:5px;background:#fff;border-radius:50%}
+.ch .dot.off{background:#333}
+
+.freq{font:500 82px/1 var(--mono);letter-spacing:-.05em;color:#fff;margin:0;display:flex;align-items:baseline;gap:8px;
+  font-variant-numeric:tabular-nums;transition:color .2s}
+.freq.dim{color:#3a3a3a}
+.freq .u{font-size:19px;letter-spacing:.02em;color:#5a5a5a}
+
+.sweep-tag{font:10px/1 var(--mono);letter-spacing:.24em;color:var(--dim);text-transform:uppercase;margin:12px 0 0;height:12px}
+
+.ruler{position:relative;height:48px;margin-top:14px;padding:0 11px}
+.ruler .track{position:absolute;top:0;bottom:0;left:11px;right:11px}
+.ruler .base{position:absolute;left:0;right:0;bottom:20px;height:1px;background:rgba(255,255,255,.14)}
+.ruler .tk{position:absolute;bottom:20px;width:1px;height:7px;background:rgba(255,255,255,.2)}
+.ruler .tk.maj{height:13px;background:rgba(255,255,255,.55)}
+.ruler .lb{position:absolute;bottom:0;transform:translateX(-50%);font:9.5px/1 var(--mono);letter-spacing:.04em;color:#4a4a4a}
+.ruler .ind{position:absolute;bottom:20px;width:1px;height:30px;background:#fff;will-change:left}
+.ruler .ind::after{content:"";position:absolute;top:0;left:-3px;width:7px;height:7px;background:#fff;transform:translateY(-7px) rotate(45deg)}
+
+/* 单键 */
+.bigbtn{
+  display:block;width:100%;padding:25px 16px;background:transparent;
+  border:1px solid #fff;color:#fff;font-size:18px;font-weight:600;letter-spacing:.12em;
+  transition:background .1s,color .1s,border-color .2s,opacity .2s;
+}
+.bigbtn:active{background:#fff;color:#000}
+.bigbtn[disabled]{border-color:rgba(255,255,255,.14);color:#3f3f3f}
+.hintline{display:none;font-size:11.5px;line-height:1.75;color:#7a7a7a;margin:0 0 14px;text-align:center}
+.hintline.on{display:block}
+.autonote{font:9.5px/1 var(--mono);letter-spacing:.14em;color:#3f3f3f;text-transform:uppercase;text-align:center;margin:14px 0 0}
+
+/* 结果页 */
+.age-cap{font:10px/1 var(--mono);letter-spacing:.26em;color:var(--dim);text-transform:uppercase;margin:0 0 8px}
+.age-big{font:500 96px/0.9 var(--mono);letter-spacing:-.06em;color:#fff;margin:0;display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.age-big .pre{font-size:44px;letter-spacing:0;color:#8c8c8c}
+.age-big .u{font-size:18px;letter-spacing:.06em;color:#5a5a5a}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.grid3 > div{padding:16px 0 15px;border-right:1px solid var(--line-soft)}
+.grid3 > div:last-child{border-right:0;padding-left:14px}
+.grid3 > div:nth-child(2){padding-left:14px}
+.grid3 .k{font:9.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+.grid3 .v{font:500 24px/1 var(--mono);letter-spacing:-.02em;margin-top:9px}
+.grid3 .v small{font-size:10px;letter-spacing:.1em;color:#5a5a5a;margin-left:3px}
+.verdict{font-size:12.5px;line-height:1.85;color:#9a9a9a;margin:16px 0 0}
+.verdict b{color:#fff;font-weight:500}
+
+@media (max-height:740px){
+  #app{padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(18px + var(--safe-b))}
+  h1{font-size:35px}
+  .h1en{margin-top:9px}
+  .lead{font-size:12.5px;line-height:1.75;margin-top:16px}
+  .spec{margin-top:16px}
+  .spec > div{padding:8px 0}
+  .linkblock{margin-top:14px}
+  .linkhint{min-height:0;font-size:11px;margin-top:8px}
+  .btn-p{padding:16px 18px}
+  .freq{font-size:66px}
+  .age-big{font-size:82px}
+  .grid3 > div{padding:12px 0 11px}
+  .verdict{margin-top:12px}
+  .legal{margin-top:10px}
+  .bigbtn{padding:21px 14px}
+}
+
+/* 海报层 */
+.overlay{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;overflow:auto}
+.overlay.on{display:flex}
+.overlay img{width:min(84vw,370px);display:block;border:1px solid var(--line-soft)}
+.overlay .hint{font:10px/1.9 var(--mono);letter-spacing:.14em;color:var(--dim);margin-top:16px;text-align:center;text-transform:uppercase}
+.overlay .close{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:18px;width:34px;height:34px;border:0;background:transparent;color:#8c8c8c;font:20px/1 var(--mono)}
+
+/* 弹窗 */
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:rgba(0,0,0,.78)}
+.modal.on{display:flex}
+.sheet{width:100%;max-width:520px;margin:0 auto;background:#0a0a0a;border-top:1px solid var(--line);
+  padding:26px 24px calc(24px + var(--safe-b));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+.sheet .mt{font:10px/1 var(--mono);letter-spacing:.24em;color:var(--dim);text-transform:uppercase;margin:0 0 14px}
+.sheet h3{margin:0 0 12px;font-size:18px;font-weight:600}
+.sheet p{color:#8f8f8f;font-size:12.5px;line-height:1.9;margin:0 0 18px}
+.sheet p b{color:#e6e6e6;font-weight:500}
+.sheet .btn-p{margin-top:6px}
+</style>
+</head>
+<body>
+<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+
+<div id="app">
+
+  <!-- 01 开始 -->
+  <section class="screen on" id="s-intro">
+    <div class="hud">
+      <span>EAR<b>//</b>DOCTOR</span>
+      <span>V3.0<span class="sl">/</span>SELF-TEST</span>
+    </div>
+
+    <div class="spacer" style="flex:.5"></div>
+
+    <p class="eyebrow">ACOUSTIC ASSESSMENT / 001</p>
+    <h1>高频<br>截止点</h1>
+    <p class="h1en">High-Frequency Cutoff</p>
+    <p class="lead">
+      正弦波自 20 kHz <b>连续下滑</b>至 4 kHz。听到的那一刻按一下，停止并记录当时的频率。
+      每耳 3 次，取中位数。
+    </p>
+
+    <dl class="spec">
+      <div><dt>SWEEP</dt><dd>20.0 → 4.0 kHz / 连续</dd></div>
+      <div><dt>GLIDE</dt><dd>1.55 st/s · 指数扫频</dd></div>
+      <div><dt>TRIALS</dt><dd>3 / 耳 · 中位数</dd></div>
+      <div><dt>OUTPUT</dt><dd>耳机 · 安静环境 · 音量 50%</dd></div>
+    </dl>
+
+    <div class="linkblock">
+      <div class="linklabel">播放链路 / Playback Link</div>
+      <div class="seg" id="segLink">
+        <button data-link="wired" class="on">有线</button>
+        <button data-link="bt">蓝牙</button>
+      </div>
+      <p class="linkhint" id="linkHint"></p>
+    </div>
+
+    <div class="spacer"></div>
+
+    <button class="btn-p" id="btnStart">开始测试<span class="en">START</span></button>
+    <button class="btn-t" id="btnInfo1">测量方法 / METHOD</button>
+    <p class="legal">非医疗诊断。结果受设备频响、音量与环境噪声影响。</p>
+  </section>
+
+  <!-- 02 校准 -->
+  <section class="screen" id="s-check">
+    <div class="hud">
+      <button class="btn-t" id="btnBack1" style="width:auto;padding:0;letter-spacing:.2em">← BACK</button>
+      <span>CALIBRATION</span>
+    </div>
+
+    <div class="spacer" style="flex:.7"></div>
+
+    <p class="eyebrow">REFERENCE TONE / 1 kHz</p>
+    <p class="calib-freq" id="calibFreq">1.000<span class="u">kHz</span></p>
+    <p class="status" id="checkStatus">STANDBY</p>
+
+    <p class="body-t">
+      播放参考音，把系统音量调到「清晰、但不刺耳」。之后保持不动——
+      音量一变，扫频经过你阈值时的电平就变了。
+    </p>
+
+    <div class="spacer"></div>
+
+    <button class="btn-o" id="btnPlay1k" style="margin-bottom:10px">▶　播放参考音</button>
+    <button class="btn-p" id="btnHeardOk">已校准<span class="en">PROCEED</span></button>
+    <button class="btn-t" id="btnNoSound">没有声音 / 音量很小 →</button>
+  </section>
+
+  <!-- 03 扫频 -->
+  <section class="screen" id="s-test">
+    <div class="hud">
+      <span class="ch" id="chTag"><i class="dot off"></i><span id="chName">LEFT</span></span>
+      <span id="trialTag">TRIAL 1/3</span>
+    </div>
+
+    <div class="spacer"></div>
+
+    <p class="freq dim" id="freqLine"><span id="freqVal">20.0</span><span class="u">kHz</span></p>
+    <p class="sweep-tag" id="sweepTag">STAND BY</p>
+
+    <div class="ruler" id="ruler"></div>
+
+    <div class="spacer"></div>
+
+    <p class="hintline" id="hintline">开头是静音，扫频一直在动 —— 听到就按</p>
+    <button class="bigbtn" id="btnHeard" disabled>听到了</button>
+    <p class="autonote">按下即停止，并记录该频率</p>
+  </section>
+
+  <!-- 04 结果 -->
+  <section class="screen" id="s-result">
+    <div class="hud">
+      <span>RESULT</span>
+      <span id="linkTag">LINK<span class="sl">/</span><b>WIRED</b></span>
+    </div>
+
+    <p class="age-cap" style="margin-top:26px">Estimated Ear Age</p>
+    <p class="age-big"><span class="pre" id="agePre"></span><span id="ageNum">--</span><span class="u">岁</span></p>
+
+    <div class="grid3" style="margin-top:22px">
+      <div><div class="k">L / kHz</div><div class="v" id="valL">--</div></div>
+      <div><div class="k">R / kHz</div><div class="v" id="valR">--</div></div>
+      <div><div class="k">Δ / semitone</div><div class="v" id="valD">--</div></div>
+    </div>
+
+    <div class="ruler" id="rulerRes" style="margin-top:16px"></div>
+
+    <p class="verdict" id="verdict">--</p>
+
+    <div class="spacer"></div>
+
+    <button class="btn-p" id="btnPoster">生成结果图<span class="en">EXPORT</span></button>
+    <button class="btn-o" id="btnAgain" style="margin-top:10px">重测 / RESET</button>
+    <button class="btn-t" id="btnInfo3">测量方法 / METHOD</button>
+    <p class="legal">
+      「耳龄」<b>不是真实年龄，也不代表听力损伤程度</b>。设备频响与音量都会改变读数。
+      出现耳鸣、耳闷或听力明显下降，请就医。
+    </p>
+  </section>
+</div>
+
+<div class="overlay" id="posterLayer">
+  <button class="close" id="btnClosePoster">✕</button>
+  <img id="posterImg" alt="结果图">
+  <div class="hint">长按图片保存<br>LONG-PRESS TO SAVE</div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <p class="mt" id="mTag">METHOD</p>
+    <h3 id="mTitle">说明</h3>
+    <p id="mBody"></p>
+    <button class="btn-p" id="mOk">知道了<span class="en">OK</span></button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ==========================================================
+   0. 常量
+   ========================================================== */
+var TOP_BY_LINK = { wired: 20000, bt: 16000 };
+var FLOOR = 4000;
+var ST_PER_SEC = 1.55;                 // 扫频速率：每秒下滑多少个半音
+var TRIALS = 3;                        // 每耳次数
+var REACTION = { wired: 0.28, bt: 0.43 }; // 反应时间 + 链路延迟补偿（秒）
+var LEAD = { wired: 0.06, bt: 0.42 };     // 起播缓冲
+var READY_MIN = 800, READY_MAX = 2600;    // 随机等待（防掐表）
+var TONE_DUR = 1.3;                    // 校准音时长
+var PEAK = 0.17;
+
+var AGE_CURVE = [
+  [18,17500],[20,17200],[25,16700],[30,16000],[35,15300],
+  [40,14500],[45,13600],[50,12700],[55,11800],[60,10800],
+  [65,9800],[70,9000],[78,8200]
+];
+
+var LINK_HINT = {
+  wired: "直接驱动，频响取决于耳机单元本身。结果可比性最高。",
+  bt: "SBC / AAC 在 16 kHz 以上普遍低通。上限锁定 16 kHz，起播预留 420 ms 缓冲，反应补偿也相应加大。"
+};
+
+/* ==========================================================
+   1. 音频
+   ========================================================== */
+var ctx = null, master = null, currentTone = null;
+
+function ensureCtx(){
+  if(ctx){
+    if(ctx.state === "suspended"){ try{ ctx.resume(); }catch(e){} }
+    return ctx;
+  }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) throw new Error("NO_WEBAUDIO");
+  ctx = new AC();
+  master = ctx.createGain();
+  master.gain.value = 1;
+  master.connect(ctx.destination);
+  try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(e){}
+  return ctx;
+}
+
+function unlock(){
+  try{
+    ensureCtx();
+    var b = ctx.createBuffer(1,1,ctx.sampleRate);
+    var s = ctx.createBufferSource();
+    s.buffer = b; s.connect(ctx.destination); s.start(0);
+    if(ctx.state === "suspended") ctx.resume();
+  }catch(e){}
+}
+
+function stopTone(){
+  if(!currentTone) return;
+  var t = currentTone; currentTone = null;
+  try{
+    var now = ctx.currentTime;
+    t.gain.gain.cancelScheduledValues(now);
+    t.gain.gain.setValueAtTime(Math.max(t.gain.gain.value, 0.0001), now);
+    t.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+    t.osc.stop(now + 0.05);
+  }catch(e){}
+}
+
+function connectOut(gainNode, ear){
+  if(ear && ctx.createStereoPanner){
+    try{
+      var p = ctx.createStereoPanner();
+      p.pan.value = (ear === "left") ? -1 : 1;
+      gainNode.connect(p); p.connect(master); return;
+    }catch(e){}
+  }
+  gainNode.connect(master);
+}
+
+// 定频音（校准用）
+function playTone(freq, ear, dur, lead){
+  ensureCtx(); stopTone();
+  dur = dur || TONE_DUR; lead = (lead == null) ? LEAD.wired : lead;
+  var t0 = ctx.currentTime + lead;
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(freq, t0);
+  var fade = 0.045;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(PEAK, t0 + fade);
+  g.gain.setValueAtTime(PEAK, t0 + dur - fade);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); connectOut(g, ear);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+  var node = { osc: osc, gain: g };
+  currentTone = node;
+  osc.onended = function(){ if(currentTone === node) currentTone = null; };
+}
+
+// 连续扫频：指数下滑 = 单位时间滑过的半音数恒定
+function playSweep(f0, f1, dur, lead, ear){
+  ensureCtx(); stopTone();
+  var t0 = ctx.currentTime + lead;
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(f0, t0);
+  osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(PEAK, t0 + 0.02);
+  g.gain.setValueAtTime(PEAK, t0 + dur - 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); connectOut(g, ear);
+  osc.start(t0); osc.stop(t0 + dur + 0.06);
+  var node = { osc: osc, gain: g, t0: t0, dur: dur, f0: f0, f1: f1 };
+  currentTone = node;
+  osc.onended = function(){ if(currentTone === node) currentTone = null; };
+  return node;
+}
+
+function sweepFreq(node, elapsed){
+  var t = Math.max(0, Math.min(1, elapsed / node.dur));
+  return node.f0 * Math.pow(node.f1 / node.f0, t);
+}
+
+/* ==========================================================
+   2. 数学
+   ========================================================== */
+function fmtK(f){ return (f/1000).toFixed(1); }
+function posPct(f, lo, hi){
+  lo = lo || FLOOR; hi = hi || 20000;
+  return Math.max(0, Math.min(1, Math.log(f/lo) / Math.log(hi/lo))) * 100;
+}
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function median(arr){
+  var a = arr.slice().sort(function(x,y){ return x-y; });
+  if(!a.length) return 0;
+  var m = Math.floor(a.length/2);
+  return a.length % 2 ? a[m] : (a[m-1] + a[m]) / 2;
+}
+function estimateAge(f){
+  if(f >= AGE_CURVE[0][1]) return AGE_CURVE[0][0];
+  for(var i=1;i<AGE_CURVE.length;i++){
+    if(f >= AGE_CURVE[i][1]){
+      var a0=AGE_CURVE[i-1][0], f0=AGE_CURVE[i-1][1];
+      var a1=AGE_CURVE[i][0],   f1=AGE_CURVE[i][1];
+      var t=(Math.log(f0)-Math.log(f))/(Math.log(f0)-Math.log(f1));
+      return Math.round(a0+(a1-a0)*clamp(t,0,1));
+    }
+  }
+  return AGE_CURVE[AGE_CURVE.length-1][0];
+}
+function semitones(a,b){ return 12*Math.log(a/b)/Math.LN2; }
+function ageBand(age){
+  if(age <= 22) return "18–22 岁";
+  if(age <= 29) return "23–29 岁";
+  if(age <= 39) return "30–39 岁";
+  if(age <= 49) return "40–49 岁";
+  if(age <= 59) return "50–59 岁";
+  return "60 岁以上";
+}
+function tier(age){
+  if(age <= 22) return "听觉储备良好";
+  if(age <= 28) return "高于人群参考值";
+  if(age <= 35) return "处于人群参考区间";
+  if(age <= 45) return "略低于人群参考值";
+  if(age <= 55) return "高频衰减明显";
+  return "建议做纯音测听";
+}
+
+/* ==========================================================
+   3. DOM
+   ========================================================== */
+function $(id){ return document.getElementById(id); }
+var screens = { intro:$("s-intro"), check:$("s-check"), test:$("s-test"), result:$("s-result") };
+var cur = "intro";
+function show(name){
+  Object.keys(screens).forEach(function(k){ screens[k].classList.toggle("on", k===name); });
+  cur = name;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+
+var modalCb = null;
+function openModal(title, html, okText, cb, tag){
+  $("mTag").textContent = tag || "METHOD";
+  $("mTitle").textContent = title;
+  $("mBody").innerHTML = html;
+  $("mOk").innerHTML = (okText || "知道了") + '<span class="en">OK</span>';
+  modalCb = cb || null;
+  $("modal").classList.add("on");
+}
+function closeModal(){
+  $("modal").classList.remove("on");
+  var cb = modalCb; modalCb = null;
+  if(cb) try{ cb(); }catch(e){}
+}
+$("mOk").addEventListener("click", closeModal);
+$("modal").addEventListener("click", function(e){ if(e.target === $("modal")) closeModal(); });
+
+var METHOD_HTML =
+  "测的是左右耳各自能听到的<b>最高频率</b>——高频截止点。<br><br>" +
+  "<b>连续下滑：</b>正弦波从 20 kHz 一路指数滑到 4 kHz，速率 1.55 半音/秒。" +
+  "不是一档一档跳，是连续的滑音。<br><br>" +
+  "<b>单键停止：</b>听到的那一刻按一下，立即停止并记录当时的频率。" +
+  "系统会补上约 0.28 秒的反应时间（蓝牙链路按 0.43 秒补偿）。<br><br>" +
+  "<b>随机等待：</b>每次起播前会等 0.8–2.6 秒的随机时间，避免你掐表抢按。<br><br>" +
+  "<b>为什么下行：</b>上行扫频会在阈值附近连续播放 4–8 个可听音，听觉适应后判定点会漂移。" +
+  "下行只经过一次，暴露量最小。<br><br>" +
+  "<b>三次取中位数：</b>每耳重复 3 次，压掉单次的误判。<br><br>" +
+  "<b>这不是医学检查。</b>手机外放、耳机频响、系统音量都会影响结果。";
+
+$("btnInfo1").addEventListener("click", function(){ openModal("测量方法", METHOD_HTML, "开始", null, "METHOD"); });
+$("btnInfo3").addEventListener("click", function(){ openModal("测量方法", METHOD_HTML, "关闭", null, "METHOD"); });
+
+/* ==========================================================
+   4. 状态
+   ========================================================== */
+var S = {
+  link: "wired",
+  ear: "left",
+  phase: "idle",          // idle | standby | sweep
+  trial: 1,
+  retry: 0,
+  trials: [],
+  res: { left:null, right:null },
+  readyTimer: null,
+  endTimer: null,
+  tickTimer: null,
+  node: null
+};
+
+function setLink(v){
+  S.link = v;
+  Array.prototype.forEach.call($("segLink").children, function(b){
+    b.classList.toggle("on", b.getAttribute("data-link") === v);
+  });
+  $("linkHint").textContent = LINK_HINT[v];
+}
+Array.prototype.forEach.call($("segLink").children, function(b){
+  b.addEventListener("click", function(){ setLink(b.getAttribute("data-link")); });
+});
+setLink("wired");
+
+var top = function(){ return TOP_BY_LINK[S.link] || 20000; };
+
+/* ==========================================================
+   5. 标尺
+   ========================================================== */
+function buildRuler(el, hi, marks){
+  el.innerHTML = "";
+  var track = document.createElement("div"); track.className = "track"; el.appendChild(track);
+  var base = document.createElement("div"); base.className = "base"; track.appendChild(base);
+
+  var step = (hi - FLOOR) > 12000 ? 1000 : 500;
+  for(var f=FLOOR; f<=hi; f+=step){
+    var t = document.createElement("i");
+    t.className = "tk" + (f % 4000 === 0 ? " maj" : "");
+    t.style.left = posPct(f, FLOOR, hi) + "%";
+    track.appendChild(t);
+  }
+  (marks||[]).forEach(function(m){
+    var l = document.createElement("span");
+    l.className = "lb";
+    l.style.left = posPct(m[0], FLOOR, hi) + "%";
+    l.textContent = m[1];
+    track.appendChild(l);
+  });
+  var ind = document.createElement("b");
+  ind.className = "ind"; ind.style.left = "100%";
+  track.appendChild(ind);
+  return ind;
+}
+var TEST_MARKS = [[4000,"4"],[8000,"8"],[12000,"12"],[16000,"16"],[20000,"20"]];
+var RES_MARKS  = [[8000,"8"],[10000,"10"],[12000,"12"],[14000,"14"],[16000,"16"],[20000,"20"]];
+var rulerInd = null;
+
+/* ==========================================================
+   6. 校准
+   ========================================================== */
+$("btnPlay1k").addEventListener("click", function(){
+  unlock();
+  $("calibFreq").classList.add("live");
+  $("checkStatus").textContent = "PLAYING / 1 kHz";
+  playTone(1000, null, TONE_DUR, LEAD[S.link]);
+  setTimeout(function(){
+    if(cur !== "check") return;
+    $("calibFreq").classList.remove("live");
+    $("checkStatus").textContent = "STANDBY";
+  }, TONE_DUR * 1000 + LEAD[S.link] * 1000 + 150);
+});
+
+$("btnHeardOk").addEventListener("click", function(){
+  unlock();
+  resetAll();
+  show("test");
+  openModal("先测左耳",
+    "取下右耳耳机，或用手轻轻捂住右耳。<br><br>" +
+    "扫频从 20 kHz 开始，前几秒大概率是安静的——它一直在往下滑，别急着按。<br><br>" +
+    "左右声道分开输出，戴两只会串音。",
+    "开始左耳", function(){ beginEar("left"); }, "CHANNEL / L");
+});
+
+$("btnNoSound").addEventListener("click", function(){
+  openModal("排查四项",
+    "① <b>静音拨片</b>——iPhone 侧边开关会掐掉部分网页音频<br>" +
+    "② <b>媒体音量</b>——按音量键时确认调的是媒体不是铃声<br>" +
+    "③ <b>蓝牙连接</b>——可能连到了别的设备，先断开重连<br>" +
+    "④ <b>音量保护</b>——微信 / 系统可能把耳机音量限制在很低",
+    "重试", null, "TROUBLESHOOT");
+});
+
+/* ==========================================================
+   7. 扫频引擎
+   ========================================================== */
+function resetAll(){
+  stopEngine();
+  S.res = { left:null, right:null };
+  S.trials = []; S.trial = 1; S.retry = 0;
+}
+
+function stopEngine(){
+  clearTimeout(S.readyTimer);
+  clearTimeout(S.endTimer);
+  if(S.tickTimer){ clearInterval(S.tickTimer); S.tickTimer = null; }
+  stopTone();
+  S.node = null;
+  S.phase = "idle";
+}
+
+var wl = null;
+function keepAwake(){
+  try{
+    if(!navigator.wakeLock) return;
+    navigator.wakeLock.request("screen").then(function(l){ wl = l; }).catch(function(){});
+  }catch(e){}
+}
+function releaseAwake(){
+  try{ if(wl){ wl.release(); wl = null; } }catch(e){}
+}
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible" && cur === "test") keepAwake();
+});
+
+function setTag(t){ $("sweepTag").textContent = t; }
+function setFreqUI(f, dimmed){
+  $("freqVal").textContent = fmtK(f);
+  $("freqLine").classList.toggle("dim", !!dimmed);
+}
+function setBtn(on){ $("btnHeard").disabled = !on; }
+
+function prepEarUI(ear){
+  $("chName").textContent = ear === "left" ? "LEFT" : "RIGHT";
+  $("chTag").querySelector(".dot").classList.remove("off");
+  S.trials = []; S.trial = 1; S.retry = 0;
+  buildRuler($("ruler"), top(), TEST_MARKS);
+  rulerInd = $("ruler").querySelector(".ind");
+  setFreqUI(top(), true);
+  setTag("STAND BY");
+  setBtn(false);
+}
+
+function beginEar(ear){
+  S.ear = ear;
+  keepAwake();
+  prepEarUI(ear);
+  $("hintline").classList.toggle("on", true);
+  runTrial();
+}
+
+function bandFor(){
+  if(S.trial === 1 || S.retry > 0) return [top(), FLOOR];
+  var est = median(S.trials);
+  if(!est) return [top(), FLOOR];
+  var up = Math.min(top(), est * Math.pow(2, 4/12));
+  var dn = Math.max(FLOOR, est / Math.pow(2, 4/12));
+  if(up / dn < 1.15) return [top(), FLOOR];
+  return [up, dn];
+}
+
+function runTrial(){
+  S.phase = "standby";
+  $("trialTag").textContent = "TRIAL " + S.trial + "/" + TRIALS;
+  var b = bandFor();
+  S.band = b;
+  setFreqUI(b[0], true);
+  setTag("STAND BY");
+  setBtn(false);
+  if(rulerInd) rulerInd.style.left = posPct(b[0], FLOOR, top()) + "%";
+
+  var wait = READY_MIN + Math.random() * (READY_MAX - READY_MIN);
+  S.readyTimer = setTimeout(startSweep, wait);
+}
+
+function startSweep(){
+  var b = S.band;
+  var dur = 12 * Math.log2(b[0] / b[1]) / ST_PER_SEC;
+  S.phase = "sweep";
+  S.elapsedAt = 0;
+
+  S.node = playSweep(b[0], b[1], dur, LEAD[S.link], S.ear);
+  S.dur = dur;
+  S.t0 = S.node.t0;
+
+  setTag("SWEEPING ↓");
+  setFreqUI(b[0], false);
+  lastShown = b[0];
+  setBtn(true);
+  $("hintline").classList.remove("on");
+
+  S.endTimer = setTimeout(function(){
+    if(S.phase === "sweep") noResponse();
+  }, (LEAD[S.link] + dur + 0.35) * 1000);
+
+  S.tickTimer = setInterval(tick, 33);
+}
+
+var lastShown = 0;
+function tick(){
+  if(S.phase !== "sweep" || !S.node){
+    if(S.tickTimer){ clearInterval(S.tickTimer); S.tickTimer = null; }
+    return;
+  }
+  var el = ctx.currentTime - S.t0;
+  if(el < 0) return;
+  var f = sweepFreq(S.node, Math.min(el, S.dur));
+  if(Math.abs(f - lastShown) < 5) return;      // 避免每帧重排
+  lastShown = f;
+  setFreqUI(f, false);
+  if(rulerInd) rulerInd.style.left = posPct(f, FLOOR, top()) + "%";
+}
+
+function onHeard(){
+  if(S.phase !== "sweep") return;
+  var el = ctx.currentTime - S.t0;
+  if(el < 0) return;                       // 还没真正出声
+
+  var f = sweepFreq(S.node, Math.min(el, S.dur));
+  // 补偿反应时间 + 链路延迟：真实阈值高于按下瞬间的频率
+  f *= Math.pow(2, (ST_PER_SEC * REACTION[S.link]) / 12);
+  f = Math.min(f, top());
+
+  stopEngine();
+  setBtn(false);
+  setFreqUI(f, false);
+  setTag("LOCK · " + fmtK(f) + " kHz");
+  if(rulerInd) rulerInd.style.left = posPct(f, FLOOR, top()) + "%";
+
+  S.trials.push(f);
+  S.retry = 0;
+  S.endTimer = setTimeout(function(){
+    S.trial++;
+    if(S.trial > TRIALS) endEar(); else runTrial();
+  }, 900);
+}
+
+function abortEar(){
+  openModal("没有记录到响应",
+    "整轮都没有按下「听到了」。通常是链路问题：<br><br>" +
+    "① 音量太小或静音<br>② 耳机没戴好 / 左右戴反<br>③ 蓝牙连到了别的设备<br><br>" +
+    "调好后重新校准一次。",
+    "返回校准", function(){ show("check"); $("checkStatus").textContent = "STANDBY"; }, "ERROR");
+}
+
+function noResponse(){
+  stopEngine();
+  setBtn(false);
+  setTag("NO RESPONSE");
+  S.retry++;
+
+  // 第一轮就没有任何响应：直接判定为链路问题，不让你干等 3 轮
+  if(S.trial === 1 && S.trials.length === 0 && S.retry > 1){ abortEar(); return; }
+
+  S.endTimer = setTimeout(function(){
+    if(S.retry > 1){ S.retry = 0; S.trial++; }
+    if(S.trial > TRIALS) endEar(); else runTrial();
+  }, 900);
+}
+
+function endEar(){
+  var v = median(S.trials);
+  if(!v){ abortEar(); return; }
+  var capped = v >= top() * 0.995;
+  S.res[S.ear] = { v: v, capped: capped, trials: S.trials.slice() };
+
+  if(S.ear === "left"){
+    openModal("换右耳",
+      "左耳截止点 <b>" + (capped ? "≥" : "") + fmtK(v) + " kHz</b>。<br><br>" +
+      "取下左耳耳机，只留右耳，再走 " + TRIALS + " 次。",
+      "开始右耳", function(){ beginEar("right"); }, "CHANNEL / R");
+  }else{
+    finish();
+  }
+}
+
+/* ==========================================================
+   8. 结果
+   ========================================================== */
+function finish(){
+  var L = S.res.left.v, R = S.res.right.v;
+  var capL = S.res.left.capped, capR = S.res.right.capped;
+  var avg = Math.sqrt(L * R);
+  var age = estimateAge(avg);
+  var capped = capL || capR;
+  var diff = Math.abs(semitones(L, R));
+
+  $("agePre").textContent = capped ? "≤" : "";
+  $("ageNum").textContent = String(age);
+  $("valL").innerHTML = (capL ? "≥" : "") + fmtK(L) + "<small>k</small>";
+  $("valR").innerHTML = (capR ? "≥" : "") + fmtK(R) + "<small>k</small>";
+  $("valD").innerHTML = diff.toFixed(1) + "<small>st</small>";
+  $("linkTag").innerHTML = 'LINK<span class="sl">/</span><b>' + (S.link === "bt" ? "BLUETOOTH" : "WIRED") + "</b>";
+
+  var ind = buildRuler($("rulerRes"), 20000, RES_MARKS);
+  ind.style.transition = "none";
+  ind.style.left = "100%";
+  requestAnimationFrame(function(){
+    ind.style.transition = "";
+    ind.style.left = posPct(clamp(avg, FLOOR, 20000), FLOOR, 20000) + "%";
+  });
+
+  var lines = [];
+  lines.push("<b>" + tier(age) + "。</b>高频截止点在 " + fmtK(L) + " / " + fmtK(R) + " kHz，" +
+             "相当于人群参考曲线上的 " + ageBand(age) + "区间。");
+  if(diff >= 2.5){
+    lines.push("左右差 <b>" + diff.toFixed(1) + " 个半音</b>，单侧明显偏低。若持续存在，建议做一次纯音测听。");
+  }else if(diff >= 1){
+    lines.push("左右相差 " + diff.toFixed(1) + " 个半音，轻微不对称，多数人都有。");
+  }else{
+    lines.push("左右对称性良好（Δ " + diff.toFixed(1) + " 半音）。");
+  }
+  if(S.link === "bt"){
+    lines.push("<b>本次为蓝牙链路。</b>SBC / AAC 在 16 kHz 以上通常被低通，真实上限可能更高；复测请换有线耳机。");
+  }else if(capped){
+    lines.push("上限已触到 20 kHz 的测试边界。");
+  }
+  $("verdict").innerHTML = lines.join("<br><br>");
+
+  window.__RESULT = {
+    L: L, R: R, capL: capL, capR: capR,
+    avg: avg, age: age, diff: diff, link: S.link, capped: capped
+  };
+  releaseAwake();
+  show("result");
+}
+
+function buildVerdictAge(age){ return ageBand(age); }
+
+/* ==========================================================
+   9. 结果图
+   ========================================================== */
+function buildPoster(){
+  var R = window.__RESULT || {L:14000,R:14000,avg:14000,age:40,diff:0,link:"wired"};
+  var W=750, H=1334;
+  var c=document.createElement("canvas"); c.width=W; c.height=H;
+  var x=c.getContext("2d");
+
+  x.fillStyle="#000"; x.fillRect(0,0,W,H);
+  x.strokeStyle="rgba(255,255,255,.16)"; x.lineWidth=1;
+  x.strokeRect(30,30,W-60,H-60);
+
+  var SANS='400 24px -apple-system,"PingFang SC",sans-serif';
+
+  x.fillStyle="#fff"; x.font='600 22px Menlo,Consolas,monospace'; x.textAlign="left";
+  x.fillText("EAR//DOCTOR", 62, 96);
+  x.fillStyle="#5a5a5a"; x.font='400 15px Menlo,Consolas,monospace'; x.textAlign="right";
+  x.fillText("HIGH-FREQUENCY CUTOFF", W-62, 96);
+
+  x.strokeStyle="rgba(255,255,255,.14)";
+  x.beginPath(); x.moveTo(62,122); x.lineTo(W-62,122); x.stroke();
+
+  x.textAlign="left";
+  x.fillStyle="#5a5a5a"; x.font='400 14px Menlo,Consolas,monospace';
+  x.fillText("ESTIMATED EAR AGE", 62, 178);
+
+  var ageTxt = String(R.age);
+  var numX = 62;
+  if(R.capped){
+    x.fillStyle="#8c8c8c"; x.font='400 76px Menlo,Consolas,monospace';
+    x.fillText("≤", numX, 318);
+    numX += 62;
+  }
+  x.fillStyle="#fff"; x.font='500 168px Menlo,Consolas,monospace';
+  x.fillText(ageTxt, numX - 6, 320);
+  var aw = x.measureText(ageTxt).width;
+  x.fillStyle="#8c8c8c"; x.font='400 26px -apple-system,"PingFang SC",sans-serif';
+  x.fillText("岁", numX - 6 + aw + 10, 320);
+
+  x.fillStyle="#6a6a6a"; x.font='400 18px Menlo,Consolas,monospace';
+  var statusTxt = (R.link === "bt" ? "LINK / BLUETOOTH" : "LINK / WIRED");
+  if(R.capped) statusTxt += "   ·   CAPPED";
+  x.fillText(statusTxt, 62, 360);
+
+  var gy=410, gh=104;
+  x.strokeStyle="rgba(255,255,255,.16)";
+  x.beginPath(); x.moveTo(62,gy); x.lineTo(W-62,gy); x.stroke();
+  x.beginPath(); x.moveTo(62,gy+gh); x.lineTo(W-62,gy+gh); x.stroke();
+  var cols=[["L / kHz",(R.capL?"≥":"")+fmtK(R.L)],["R / kHz",(R.capR?"≥":"")+fmtK(R.R)],["Δ / st",R.diff.toFixed(1)]];
+  var cw=(W-124)/3;
+  cols.forEach(function(col,i){
+    var cx=62+cw*i;
+    if(i>0){ x.beginPath(); x.moveTo(cx,gy); x.lineTo(cx,gy+gh); x.stroke(); }
+    x.fillStyle="#5a5a5a"; x.font='400 13px Menlo,Consolas,monospace';
+    x.fillText(col[0], cx+18, gy+34);
+    x.fillStyle="#fff"; x.font='500 36px Menlo,Consolas,monospace';
+    x.fillText(col[1], cx+18, gy+80);
+  });
+
+  var ax=62, aw2=W-124, ay=600, lo=8000, hi=20000;
+  function px(f){ return ax + Math.max(0,Math.min(1,Math.log(f/lo)/Math.log(hi/lo)))*aw2; }
+  x.strokeStyle="rgba(255,255,255,.2)";
+  x.beginPath(); x.moveTo(ax,ay); x.lineTo(ax+aw2,ay); x.stroke();
+  for(var f2=8000; f2<=20000; f2+=1000){
+    var gx=px(f2), maj=(f2%2000===0);
+    x.strokeStyle=maj?"rgba(255,255,255,.55)":"rgba(255,255,255,.2)";
+    x.beginPath(); x.moveTo(gx,ay); x.lineTo(gx,ay+(maj?12:7)); x.stroke();
+  }
+  [[8000,"8"],[12000,"12"],[16000,"16"],[20000,"20"]].forEach(function(m){
+    x.fillStyle="#4a4a4a"; x.font='400 14px Menlo,Consolas,monospace'; x.textAlign="center";
+    x.fillText(m[1], px(m[0]), ay+34);
+  });
+  x.textAlign="left";
+
+  var mx=px(Math.max(lo,Math.min(hi,R.avg)));
+  x.fillStyle="#fff"; x.fillRect(mx-1, ay-26, 2, 26);
+  x.beginPath(); x.moveTo(mx,ay-34); x.lineTo(mx+7,ay-27); x.lineTo(mx,ay-20); x.lineTo(mx-7,ay-27); x.closePath(); x.fill();
+
+  x.fillStyle="#fff"; x.font='500 26px -apple-system,"PingFang SC",sans-serif';
+  x.fillText(tier(R.age) + "，对应 " + ageBand(R.age) + "区间。", 62, 706);
+  x.fillStyle="#6a6a6a"; x.font='400 18px -apple-system,"PingFang SC",sans-serif';
+  var note = R.link === "bt"
+    ? "蓝牙链路：16 kHz 以上可能被编码器低通，真实值或更高。"
+    : "有线链路，高频截止点可直接比较。";
+  x.fillText(note, 62, 742);
+
+  x.strokeStyle="rgba(255,255,255,.12)";
+  x.beginPath(); x.moveTo(62,790); x.lineTo(W-62,790); x.stroke();
+  x.fillStyle="#4a4a4a"; x.font='400 14px Menlo,Consolas,monospace';
+  x.fillText("REF", 62, 824);
+  x.fillStyle="#6a6a6a"; x.font='400 15px Menlo,Consolas,monospace';
+  x.fillText("20岁 17.5   30岁 16.0   40岁 14.5   50岁 12.7   60岁 10.8", 118, 824);
+  x.fillStyle="#4a4a4a"; x.font='400 14px Menlo,Consolas,monospace';
+  x.fillText("kHz", W-62-30, 824);
+
+  x.strokeStyle="rgba(255,255,255,.12)";
+  x.beginPath(); x.moveTo(62,862); x.lineTo(W-62,862); x.stroke();
+
+  x.fillStyle="#6a6a6a"; x.font='400 19px -apple-system,"PingFang SC",sans-serif';
+  x.fillText("手机与耳机的频响、系统音量都会改变读数。", 62, 902);
+  x.fillText("这不是医学检查；单侧明显下降，值得去查一次。", 62, 934);
+
+  var qy=1080;
+  x.strokeStyle="rgba(255,255,255,.2)";
+  x.setLineDash([4,4]);
+  x.strokeRect(62, qy, 148, 148);
+  x.setLineDash([]);
+  x.fillStyle="#3f3f3f"; x.font='400 13px -apple-system,"PingFang SC",sans-serif'; x.textAlign="center";
+  x.fillText("公众号二维码", 136, qy+70);
+  x.fillText("替换 qr.png", 136, qy+92);
+  x.textAlign="left";
+
+  x.fillStyle="#fff"; x.font='500 26px -apple-system,"PingFang SC",sans-serif';
+  x.fillText("测测你的高频截止点", 236, qy+58);
+  x.fillStyle="#5a5a5a"; x.font='400 17px Menlo,Consolas,monospace';
+  x.fillText("3 TRIALS · HEADPHONES REQUIRED", 236, qy+92);
+
+  x.fillStyle="#333"; x.font='400 14px -apple-system,"PingFang SC",sans-serif';
+  x.fillText("非医疗诊断 · NOT A MEDICAL TEST", 62, H-52);
+
+  return c.toDataURL("image/png");
+}
+
+$("btnPoster").addEventListener("click", function(){
+  $("posterImg").src = buildPoster();
+  $("posterLayer").classList.add("on");
+});
+$("btnClosePoster").addEventListener("click", function(){ $("posterLayer").classList.remove("on"); });
+
+/* ==========================================================
+   10. 导航
+   ========================================================== */
+$("btnStart").addEventListener("click", function(){ unlock(); show("check"); });
+$("btnBack1").addEventListener("click", function(){ show("intro"); });
+$("btnAgain").addEventListener("click", function(){ stopEngine(); releaseAwake(); resetAll(); show("intro"); });
+$("btnHeard").addEventListener("click", function(){ unlock(); onHeard(); });
+
+document.addEventListener("WeixinJSBridgeReady", function(){ try{ unlock(); }catch(e){} }, false);
+document.addEventListener("touchstart", function once(){
+  unlock();
+  document.removeEventListener("touchstart", once, false);
+}, { passive:true });
+
+/* dev 直达 */
+(function(){
+  var m = /[?&]dev=(\w+)/.exec(location.search);
+  if(!m) return;
+  var k = m[1];
+  if(k === "check") show("check");
+  if(k === "test"){
+    show("test");
+    prepEarUI("left");
+    setFreqUI(14300, false);
+    setTag("SWEEPING ↓");
+    setBtn(true);
+    $("hintline").classList.add("on");
+    if(rulerInd) rulerInd.style.left = posPct(14300, FLOOR, top()) + "%";
+  }
+  if(k === "result" || k === "resultbt"){
+    S.link = (k === "resultbt") ? "bt" : "wired";
+    setLink(S.link);
+    S.res = { left:{v:15600,capped:false}, right:{v:15100,capped:false} };
+    finish();
+  }
+  if(k === "poster" || k === "posterbt"){
+    S.link = (k === "posterbt") ? "bt" : "wired";
+    setLink(S.link);
+    S.res = { left:{v:15600,capped:false}, right:{v:15100,capped:false} };
+    finish();
+    $("btnPoster").click();
+  }
+})();
+
+})();
+</script>
+</body>
+</html>
