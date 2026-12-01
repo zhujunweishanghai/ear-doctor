@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#000000">
-<title>高频截止点 / HIGH-FREQUENCY CUTOFF</title>
+<title>听力医生 / EAR DOCTOR</title>
 <style>
 :root{
   --bg:#000;--fg:#fff;--mid:#8c8c8c;--dim:#5a5a5a;
@@ -49,7 +49,9 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 /* 开始页 */
 .eyebrow{font:10px/1 var(--mono);letter-spacing:.26em;color:var(--dim);text-transform:uppercase;margin:0 0 18px}
 h1{font-family:var(--sans);font-size:44px;line-height:1.06;margin:0;font-weight:700;letter-spacing:-.035em}
-.h1en{font:11px/1 var(--mono);letter-spacing:.3em;color:var(--dim);margin:14px 0 0;text-transform:uppercase}
+h1.brand{display:flex;align-items:center;gap:15px}
+h1.brand .mark{width:48px;height:48px;flex:none;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.h1en{font:10px/1.6 var(--mono);letter-spacing:.22em;color:var(--dim);margin:14px 0 0;text-transform:uppercase}
 .lead{font-size:13.5px;line-height:1.85;color:#a8a8a8;margin:22px 0 0;max-width:34em}
 .lead b{color:#e2e2e2;font-weight:500}
 
@@ -146,6 +148,8 @@ h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
   #app{padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(18px + var(--safe-b))}
   h1{font-size:35px}
   .h1en{margin-top:9px}
+  h1.brand .mark{width:37px;height:37px}
+  h1.brand{gap:11px}
   .lead{font-size:12.5px;line-height:1.75;margin-top:16px}
   .spec{margin-top:16px}
   .spec > div{padding:8px 0}
@@ -195,8 +199,12 @@ h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
     <div class="spacer" style="flex:.5"></div>
 
     <p class="eyebrow">ACOUSTIC ASSESSMENT / 001</p>
-    <h1>高频<br>截止点</h1>
-    <p class="h1en">High-Frequency Cutoff</p>
+    <h1 class="brand"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="15" r="8"/>
+      <path d="M6.5 44c0-9.7 7.8-17.5 17.5-17.5S41.5 34.3 41.5 44"/>
+      <path d="M24 32.5v8M20 36.5h8" stroke-width="2.2"/>
+    </svg><span>听力医生</span></h1>
+    <p class="h1en">Ear Doctor / High-Frequency Cutoff</p>
     <p class="lead">
       正弦波自 20 kHz <b>连续下滑</b>至 4 kHz。听到的那一刻按一下，停止并记录当时的频率。
       每耳 3 次，取中位数。
@@ -980,7 +988,7 @@ function buildPoster(){
   x.textAlign="left";
 
   x.fillStyle="#fff"; x.font='500 26px -apple-system,"PingFang SC",sans-serif';
-  x.fillText("测测你的高频截止点", 236, qy+58);
+  x.fillText("让听力医生测测你的耳朵", 236, qy+58);
   x.fillStyle="#5a5a5a"; x.font='400 17px Menlo,Consolas,monospace';
   x.fillText("3 TRIALS · HEADPHONES REQUIRED", 236, qy+92);
 
