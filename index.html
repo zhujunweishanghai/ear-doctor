@@ -96,6 +96,15 @@ h1.brand .mark{width:48px;height:48px;flex:none;stroke:#fff;fill:none;stroke-wid
 h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
 .body-t{font-size:13px;line-height:1.85;color:#8f8f8f;margin:14px 0 0}
 
+/* 声道检查 */
+.chcheck{display:flex;gap:10px}
+.chbtn{
+  flex:1;padding:15px 8px;border:1px solid var(--line);background:transparent;
+  color:#d0d0d0;font-size:13px;letter-spacing:.04em;transition:background .1s,color .1s;
+}
+.chbtn:active,.chbtn.live{background:#fff;color:#000;border-color:#fff}
+.chhint{font-size:10.5px;line-height:1.6;color:#4a4a4a;margin:9px 0 0;text-align:center}
+
 /* 测试页 */
 .ch{display:flex;align-items:center;gap:10px;font:10.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
 .ch .dot{width:5px;height:5px;background:#fff;border-radius:50%}
@@ -212,7 +221,7 @@ h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
 
     <dl class="spec">
       <div><dt>SWEEP</dt><dd>20.0 → 4.0 kHz / 连续</dd></div>
-      <div><dt>GLIDE</dt><dd>1.55 st/s · 指数扫频</dd></div>
+      <div><dt>GLIDE</dt><dd>1.10 st/s · 指数扫频</dd></div>
       <div><dt>TRIALS</dt><dd>3 / 耳 · 中位数</dd></div>
       <div><dt>OUTPUT</dt><dd>耳机 · 安静环境 · 音量 50%</dd></div>
     </dl>
@@ -254,7 +263,14 @@ h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
     <div class="spacer"></div>
 
     <button class="btn-o" id="btnPlay1k" style="margin-bottom:10px">▶　播放参考音</button>
-    <button class="btn-p" id="btnHeardOk">已校准<span class="en">PROCEED</span></button>
+
+    <div class="chcheck">
+      <button class="chbtn" id="btnChL">◀　左声道</button>
+      <button class="chbtn" id="btnChR">右声道　▶</button>
+    </div>
+    <p class="chhint" id="chHint">各点一次，确认声音真的分别来自左右耳</p>
+
+    <button class="btn-p" id="btnHeardOk" style="margin-top:12px">已校准<span class="en">PROCEED</span></button>
     <button class="btn-t" id="btnNoSound">没有声音 / 音量很小 →</button>
   </section>
 
@@ -335,9 +351,9 @@ h2{font-size:23px;font-weight:600;letter-spacing:-.01em;margin:0}
    ========================================================== */
 var TOP_BY_LINK = { wired: 20000, bt: 16000 };
 var FLOOR = 4000;
-var ST_PER_SEC = 1.55;                 // 扫频速率：每秒下滑多少个半音
+var ST_PER_SEC = 1.10;                 // 扫频速率：每秒下滑多少个半音
 var TRIALS = 3;                        // 每耳次数
-var REACTION = { wired: 0.28, bt: 0.43 }; // 反应时间 + 链路延迟补偿（秒）
+var REACTION = { wired: 0.55, bt: 0.70 }; // 反应时间 + 链路延迟补偿（秒）
 var LEAD = { wired: 0.06, bt: 0.42 };     // 起播缓冲
 var READY_MIN = 800, READY_MAX = 2600;    // 随机等待（防掐表）
 var TONE_DUR = 1.3;                    // 校准音时长
@@ -396,14 +412,26 @@ function stopTone(){
   }catch(e){}
 }
 
+// 硬声道分离：ChannelMerger 直接把信号放进左/右通道，
+// 不依赖 StereoPanner（老内核没有它，会静默退化成单声道 → 左右耳不分）
 function connectOut(gainNode, ear){
-  if(ear && ctx.createStereoPanner){
-    try{
+  if(!ear){ gainNode.connect(master); return; }
+  var idx = (ear === "left") ? 0 : 1;
+  try{
+    if(ctx.createChannelMerger){
+      var m = ctx.createChannelMerger(2);
+      gainNode.connect(m, 0, idx);
+      m.connect(master);
+      return;
+    }
+  }catch(e){}
+  try{
+    if(ctx.createStereoPanner){
       var p = ctx.createStereoPanner();
       p.pan.value = (ear === "left") ? -1 : 1;
       gainNode.connect(p); p.connect(master); return;
-    }catch(e){}
-  }
+    }
+  }catch(e){}
   gainNode.connect(master);
 }
 
@@ -618,14 +646,46 @@ $("btnPlay1k").addEventListener("click", function(){
   }, TONE_DUR * 1000 + LEAD[S.link] * 1000 + 150);
 });
 
+function playChannel(ear){
+  unlock();
+  var btn = ear === "left" ? $("btnChL") : $("btnChR");
+  var other = ear === "left" ? $("btnChR") : $("btnChL");
+  other.classList.remove("live");
+  btn.classList.add("live");
+  $("chHint").textContent = ear === "left" ? "现在应该只有左耳有声音" : "现在应该只有右耳有声音";
+  playTone(700, ear, 0.8, LEAD[S.link]);
+  setTimeout(function(){
+    btn.classList.remove("live");
+    $("chHint").textContent = "各点一次，确认声音真的分别来自左右耳";
+  }, 900 + LEAD[S.link] * 1000);
+}
+$("btnChL").addEventListener("click", function(){ playChannel("left"); });
+$("btnChR").addEventListener("click", function(){ playChannel("right"); });
+
+function monoWarning(){
+  try{
+    if(ctx && ctx.destination && ctx.destination.maxChannelCount === 1){
+      openModal("当前输出是单声道",
+        "浏览器报告这台设备的输出只有 <b>1 个声道</b>，左右耳无法分离，测试结果会不可靠。<br><br>" +
+        "常见原因：<br>① 系统开了「单声道音频」（iOS：设置 → 辅助功能 → 音频与视觉）<br>" +
+        "② 耳机线/接口接触不良，或只插了一边<br>" +
+        "③ 蓝牙耳机工作在通话（HFP）模式<br><br>关掉单声道后重新试听一次。",
+        "知道了", null, "CHANNEL CHECK");
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
 $("btnHeardOk").addEventListener("click", function(){
   unlock();
+  if(monoWarning()) return;
   resetAll();
   show("test");
   openModal("先测左耳",
     "取下右耳耳机，或用手轻轻捂住右耳。<br><br>" +
     "扫频从 20 kHz 开始，前几秒大概率是安静的——它一直在往下滑，别急着按。<br><br>" +
-    "左右声道分开输出，戴两只会串音。",
+    "左右声道是硬分离的；如果刚才试听时两边声音一样，先退出检查耳机或系统的「单声道音频」。",
     "开始左耳", function(){ beginEar("left"); }, "CHANNEL / L");
 });
 

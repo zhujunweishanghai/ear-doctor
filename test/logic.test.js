@@ -55,7 +55,7 @@ ok(M.REACTION.bt > M.REACTION.wired, "蓝牙反应补偿更宽（" + M.REACTION.
 
 console.log("\n[连续滑音]");
 const sweepDur = 12 * Math.log2(20000 / 4000) / M.ST_PER_SEC;
-ok(sweepDur > 10 && sweepDur < 25, "20k → 4k 用时 " + sweepDur.toFixed(1) + " s（可接受）");
+ok(sweepDur > 10 && sweepDur < 30, "20k → 4k 用时 " + sweepDur.toFixed(1) + " s（可接受）");
 
 const node = { f0: 20000, f1: 4000, dur: sweepDur };
 ok(Math.abs(M.sweepFreq(node, 0) - 20000) < 1, "t=0 时为 20 kHz");
@@ -91,13 +91,14 @@ for (const T of [8000, 12000, 15000, 17500]) {
   const err = Math.abs(got - T) / T * 100;
   ok(err < 1, `真实阈值 ${T} Hz → 补正后 ${Math.round(got)} Hz（误差 ${err.toFixed(2)}%）`);
 }
-// 反应时间因人而异，看鲁棒性
-let worst = 0;
-for (const rt of [0.15, 0.20, 0.28, 0.35, 0.45]) {
+// 反应时间因人而异，看鲁棒性。补偿值取 0.55 s，覆盖多数人的阈值判断延迟。
+let worst = 0, worstRt = 0;
+for (const rt of [0.25, 0.35, 0.45, 0.55, 0.70, 0.85]) {
   const got = simulate(12000, "wired", rt);
-  worst = Math.max(worst, Math.abs(got - 12000) / 12000 * 100);
+  const e = Math.abs(got - 12000) / 12000 * 100;
+  if (e > worst) { worst = e; worstRt = rt; }
 }
-ok(worst < 2.5, `反应时间在 0.15–0.45 s 之间波动时，最大误差 ${worst.toFixed(2)}%（< 2.5%）`);
+ok(worst < 2.1, `反应时间在 0.25–0.85 s 之间波动时，最大误差 ${worst.toFixed(2)}%（@${worstRt}s，< 2.1%）`);
 
 console.log("\n[自适应收窄]");
 const bandFor = (trial, retry, trials, link) => makeBandFor(
