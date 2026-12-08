@@ -54,6 +54,23 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 .scene.on{background:#fff;color:#000;border-color:#fff}
 .scene.on .db{color:#666}
 
+/* 麦克风测量 */
+.micbox{display:none;border:1px solid var(--line);padding:15px 15px 14px}
+.micbox.on{display:block}
+.scenes.off{display:none}
+.micbig{font:500 52px/1 var(--mono);letter-spacing:-.04em;display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
+.micbig .mu{font-size:13px;color:var(--dim);letter-spacing:.06em}
+.micbig .munc{font-size:10px;color:#4a4a4a;margin-left:4px;letter-spacing:.06em}
+.meter{height:2px;background:rgba(255,255,255,.12);margin:13px 0 0;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:#fff;transition:width .08s linear}
+.micstat{font-size:11px;color:#5a5a5a;margin:10px 0 0;line-height:1.6}
+.micbtns{display:flex;gap:9px;margin-top:13px}
+.mbtn{flex:1;padding:12px;border:1px solid #fff;background:transparent;color:#fff;font-size:13px;transition:opacity .15s}
+.mbtn.pri{background:#fff;color:#000}
+.mbtn[disabled]{opacity:.3;border-color:rgba(255,255,255,.2)}
+.micline{margin:9px 0 0;text-align:center}
+.linkbtn{background:none;border:0;color:var(--dim);font:10.5px/1.4 var(--mono);letter-spacing:.1em;padding:5px}
+
 /* 时长 */
 .durhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
 .durval{font:500 34px/1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -113,6 +130,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#fff;borde
 
 @media (max-height:740px){
   #app{padding-top:calc(15px + env(safe-area-inset-top,0px))}
+  .micbox{padding:12px 12px 11px}
+  .micbig{font-size:40px}
+  .meter{margin-top:10px}
+  .micstat{font-size:10px;margin-top:7px}
+  .micbtns{margin-top:9px}
+  .mbtn{padding:9px;font-size:12px}
+  .result{margin-top:11px;padding-top:11px}
   .dose{font-size:64px}
   .durval{font-size:26px}
   .scene{padding:10px 12px 9px}
@@ -146,6 +170,20 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#fff;borde
     <button class="scene" data-db="110"><span class="nm">音箱旁边</span><span class="db">≈ 110 dB</span></button>
   </div>
 
+  <div class="micbox" id="micBox">
+    <div class="micbig"><span id="micVal">--</span><span class="mu">dB</span><span class="munc" id="micUnc"></span></div>
+    <div class="meter"><i id="meterFill"></i></div>
+    <p class="micstat" id="micStat">对着声源，保持 4 秒</p>
+    <div class="micbtns">
+      <button class="mbtn ghost" id="btnMicClose">取消</button>
+      <button class="mbtn pri" id="btnMicUse" disabled>采样中…</button>
+    </div>
+  </div>
+
+  <p class="micline" id="micLine">
+    <button class="linkbtn" id="btnMic">没有分贝仪？用麦克风实测 →</button>
+  </p>
+
   <p class="label" style="margin-top:22px">时长 / Duration</p>
   <div class="durhead">
     <span class="durval"><span id="durVal">4.0</span><small>小时</small></span>
@@ -174,7 +212,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#fff;borde
   <button class="btn-t" id="btnAbout">计算方式 / METHOD</button>
   <p class="legal">
     依据 NIOSH/WHO 的 3 dB 交换率估算：<b>每日安全时长 = 8 小时 ÷ 2^((声压级−85)/3)</b>。
-    声压级为场景典型值，实际误差可达 ±10 dB；<b>这是暴露估算，不是听力检查</b>。
+    声压级为场景典型值或麦克风实测（±10 dB，未计权）；<b>这是暴露估算，不是听力检查</b>。
   </p>
 </div>
 
@@ -223,7 +261,7 @@ function tierOf(d){
 }
 
 /* ---------- 状态 ---------- */
-var S = { db: 100, hours: 4 };
+var S = { db: 100, hours: 4, custom: false };
 
 function render(){
   var sh = safeHours(S.db);
@@ -254,6 +292,9 @@ Array.prototype.forEach.call($("scenes").children, function(b){
     Array.prototype.forEach.call($("scenes").children, function(x){ x.classList.remove("on"); });
     b.classList.add("on");
     S.db = parseInt(b.getAttribute("data-db"), 10);
+    S.custom = false;
+    $("micLine").innerHTML = '<button class="linkbtn" id="btnMic">没有分贝仪？用麦克风实测 →</button>';
+    bindMicEntry();
     render();
   });
 });
@@ -261,6 +302,139 @@ $("dur").addEventListener("input", function(e){
   S.hours = parseFloat(e.target.value);
   render();
 });
+
+/* ---------- 麦克风实测 ----------
+   Web Audio 只能拿到 dBFS，转 dBSPL 需要一个经验偏移。
+   机型差异很大，所以显示成「≈ 值 ±10」，不能当作测声计使用。
+   A 计权也未实现，读数是 Z 计权，重低音场景会比 dBA 偏高 3–6 dB。 */
+var MIC_OFFSET = 120;
+var MIC_SECONDS = 4;
+
+var mic = { stream:null, ac:null, an:null, timer:null, buf:null, samples:[], t0:0, running:false };
+
+function micSupported(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+function bindMicEntry(){
+  var b = $("btnMic");
+  if(!b) return;
+  b.addEventListener("click", openMic);
+}
+
+function openMic(){
+  $("scenes").classList.add("off");
+  $("micBox").classList.add("on");
+  $("micLine").style.display = "none";
+  $("micVal").textContent = "--";
+  $("micUnc").textContent = "";
+  $("micStat").textContent = "正在请求麦克风权限…";
+  $("btnMicUse").disabled = true;
+  $("btnMicUse").textContent = "采样中…";
+  $("btnMicClose").textContent = "取消";
+  $("btnMicClose").onclick = closeMic;
+
+  if(!micSupported()){
+    $("micStat").innerHTML = "这个浏览器读不到麦克风。<br>微信 iOS 版不支持，请点右上角「···」→ 在浏览器打开。";
+    $("btnMicUse").textContent = "不可用";
+    return;
+  }
+
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+  }).then(onStream).catch(function(err){
+    $("micStat").innerHTML = "拿不到麦克风权限。<br>可能是被拒绝，或微信内核不支持——试试用系统浏览器打开。";
+    $("btnMicUse").textContent = "不可用";
+    $("btnMicClose").textContent = "返回";
+  });
+}
+
+function onStream(stream){
+  mic.stream = stream;
+  mic.samples = [];
+  mic.running = true;
+
+  var AC = window.AudioContext || window.webkitAudioContext;
+  mic.ac = new AC();
+  mic.an = mic.ac.createAnalyser();
+  mic.an.fftSize = 2048;
+  var src = mic.ac.createMediaStreamSource(stream);
+  var mute = mic.ac.createGain();
+  mute.gain.value = 0;                       // 静音接目的地，避免回授
+  src.connect(mic.an);
+  mic.an.connect(mute);
+  mute.connect(mic.ac.destination);
+  mic.buf = new Float32Array(mic.an.fftSize);
+  mic.t0 = performance.now();
+
+  $("micStat").textContent = "对着声源，保持 " + MIC_SECONDS + " 秒";
+  clearInterval(mic.timer);
+  mic.timer = setInterval(micLoop, 33);
+}
+
+function micLoop(){
+  if(!mic.running) return;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  var n = mic.buf.length, sum = 0;
+  for(var i = 0; i < n; i++) sum += mic.buf[i] * mic.buf[i];
+  var rms = Math.sqrt(sum / n);
+  var db = 20 * Math.log10(Math.max(rms, 1e-7)) + MIC_OFFSET;
+  db = Math.max(30, Math.min(130, db));
+
+  var el = (performance.now() - mic.t0) / 1000;
+  if(el > 0.5) mic.samples.push(db);
+
+  $("micVal").textContent = String(Math.round(db));
+  $("meterFill").style.width = Math.max(0, Math.min(100, (db - 50) / 70 * 100)) + "%";
+  $("micStat").textContent = "采样中 " + el.toFixed(1) + " / " + MIC_SECONDS.toFixed(1) + " s";
+
+  if(el >= MIC_SECONDS) finishMic();
+}
+
+function finishMic(){
+  stopMicStream();
+  var v = mic.samples.length ? median(mic.samples) : 0;
+  v = Math.round(v);
+  $("micVal").textContent = String(v);
+  $("micUnc").textContent = "± 10";
+  $("micStat").innerHTML = "实测约 " + v + " dB（未计权）。<br>手机麦克风没有绝对校准，误差可达 ±10 dB。";
+  $("btnMicUse").disabled = false;
+  $("btnMicUse").textContent = "用这个值";
+  $("btnMicClose").textContent = "重测";
+  $("btnMicClose").onclick = function(){ openMic(); };
+  $("btnMicUse").onclick = function(){
+    S.db = v; S.custom = true;
+    closeMic();
+    $("micLine").innerHTML = '<button class="linkbtn" id="btnMic">实测 ' + v + ' dB（±10）· 重测 →</button>';
+    bindMicEntry();
+    render();
+  };
+}
+
+function stopMicStream(){
+  mic.running = false;
+  clearInterval(mic.timer);
+  mic.timer = null;
+  if(mic.stream){ mic.stream.getTracks().forEach(function(t){ t.stop(); }); mic.stream = null; }
+  if(mic.ac){ try{ mic.ac.close(); }catch(e){} mic.ac = null; }
+  mic.an = null;
+}
+
+function closeMic(){
+  stopMicStream();
+  $("micBox").classList.remove("on");
+  $("scenes").classList.remove("off");
+  $("micLine").style.display = "";
+}
+
+function median(a){
+  if(!a.length) return 0;
+  var b = a.slice().sort(function(x, y){ return x - y; });
+  var m = Math.floor(b.length / 2);
+  return b.length % 2 ? b[m] : (b[m-1] + b[m]) / 2;
+}
+
+bindMicEntry();
 
 /* ---------- 海报 ---------- */
 function buildPoster(){
@@ -378,7 +552,11 @@ $("btnAbout").addEventListener("click", function(){
   alert(
     "每日安全暴露 = 8 小时 ÷ 2^((声压级 − 85) / 3)\n\n" +
     "这是 NIOSH / WHO 的 3 dB 交换率模型：声压每增加 3 dB，允许暴露时间减半。\n\n" +
-    "场景声压取典型值，实际场地的误差可达 ±10 dB。这个数字用于比较不同场景的相对风险，不用于判断个人听力状况。"
+    "场景声压取典型值，实际场地的误差可达 ±10 dB。\n\n" +
+    "麦克风实测：取 4 秒的中位数，按经验偏移换算成 dBSPL。手机麦克风没有绝对校准，" +
+    "读数误差可达 ±10 dB，且未做 A 计权——重低音场景下会比 dBA 偏高 3–6 dB。" +
+    "微信 iOS 版无法读取麦克风，会自动退回手动选择场景。\n\n" +
+    "这个数字用于比较不同场景的相对风险，不用于判断个人听力状况。"
   );
 });
 
@@ -387,6 +565,18 @@ render();
 (function(){
   var m = /[?&]dev=(\w+)/.exec(location.search);
   if(m && m[1] === "poster") $("btnPoster").click();
+  if(m && m[1] === "mic"){
+    $("scenes").classList.add("off");
+    $("micBox").classList.add("on");
+    $("micLine").style.display = "none";
+    $("micVal").textContent = "98";
+    $("micUnc").textContent = "± 10";
+    $("meterFill").style.width = "68%";
+    $("micStat").innerHTML = "实测约 98 dB（未计权）。<br>手机麦克风没有绝对校准，误差可达 ±10 dB。";
+    $("btnMicUse").disabled = false;
+    $("btnMicUse").textContent = "用这个值";
+    $("btnMicClose").textContent = "重测";
+  }
 })();
 
 })();
