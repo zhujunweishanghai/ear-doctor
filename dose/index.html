@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<title>噪声剂量 / NOISE DOSE</title>
+<style>
+:root{
+  --bg:#000;--fg:#fff;--mid:#8c8c8c;--dim:#5a5a5a;
+  --line:rgba(255,255,255,.18);--line-soft:rgba(255,255,255,.09);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{overscroll-behavior-y:contain}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+body{
+  font-family:var(--sans);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+
+#app{
+  position:relative;max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;
+  padding:calc(20px + env(safe-area-inset-top,0px)) 24px calc(22px + var(--safe-b));
+  display:flex;flex-direction:column;overflow-x:clip;
+}
+.corner{position:fixed;width:12px;height:12px;pointer-events:none;z-index:5;opacity:.55}
+.corner.tl{top:14px;left:14px;border-left:1px solid #fff;border-top:1px solid #fff}
+.corner.tr{top:14px;right:14px;border-right:1px solid #fff;border-top:1px solid #fff}
+.corner.bl{bottom:14px;left:14px;border-left:1px solid #fff;border-bottom:1px solid #fff}
+.corner.br{bottom:14px;right:14px;border-right:1px solid #fff;border-bottom:1px solid #fff}
+
+.hud{
+  display:flex;align-items:center;justify-content:space-between;
+  font:10.5px/1 var(--mono);letter-spacing:.2em;color:var(--dim);
+  text-transform:uppercase;padding-bottom:13px;border-bottom:1px solid var(--line-soft);
+}
+.hud b{color:#fff;font-weight:500}
+
+.label{font:10px/1 var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase;margin:0 0 10px}
+
+/* 场景 */
+.scenes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.scene{
+  border:1px solid var(--line);background:transparent;color:#d8d8d8;
+  padding:13px 13px 12px;text-align:left;transition:background .12s,color .12s,border-color .12s;
+}
+.scene .nm{display:block;font-size:14px;font-weight:600}
+.scene .db{display:block;font:10px/1 var(--mono);letter-spacing:.1em;color:var(--dim);margin-top:6px}
+.scene.on{background:#fff;color:#000;border-color:#fff}
+.scene.on .db{color:#666}
+
+/* 时长 */
+.durhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
+.durval{font:500 34px/1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.durval small{font-size:12px;color:var(--dim);margin-left:5px;letter-spacing:.06em}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:6px 0 0;
+}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:rgba(255,255,255,.2)}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-10px;
+  background:#fff;border:0;border-radius:0;
+}
+input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.2)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#fff;border:0;border-radius:0}
+
+/* 结果 */
+.result{margin-top:22px;border-top:1px solid var(--line);padding-top:20px}
+.dose{
+  font:500 92px/0.88 var(--mono);letter-spacing:-.055em;font-variant-numeric:tabular-nums;
+  display:flex;align-items:baseline;gap:6px;
+}
+.dose .x{font-size:30px;color:#8c8c8c;letter-spacing:0}
+.dosecap{font:10px/1 var(--mono);letter-spacing:.24em;color:var(--dim);text-transform:uppercase;margin:0 0 10px}
+
+.barbox{position:relative;margin-top:18px;padding-bottom:15px}
+.bar{height:3px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.barmark{position:absolute;top:4px;width:1px;height:6px;background:rgba(255,255,255,.45)}
+.barlbl{position:absolute;top:12px;transform:translateX(-50%);font:8.5px/1 var(--mono);letter-spacing:.08em;color:#4a4a4a;white-space:nowrap}
+
+.kv{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.kv .k{font:10px/1 var(--mono);letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.kv .v{font:500 15px/1 var(--mono);letter-spacing:-.01em}
+.kv .v small{font-size:10px;color:var(--dim);margin-left:4px;letter-spacing:.06em}
+
+.verdict{font-size:12.5px;line-height:1.85;color:#9a9a9a;margin:16px 0 0}
+.verdict b{color:#fff;font-weight:500}
+
+.btn-p{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  padding:17px 18px;border:0;background:#fff;color:#000;font-size:15px;font-weight:600;letter-spacing:.04em;
+}
+.btn-p .en{font:10px/1 var(--mono);letter-spacing:.22em;opacity:.55}
+.btn-p:active{background:#b8b8b8}
+.btn-t{display:block;width:100%;padding:13px;border:0;background:transparent;color:var(--dim);font:10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.btn-t:active{color:#fff}
+.legal{font-size:10px;line-height:1.8;color:#3f3f3f;margin:10px 0 0}
+.legal b{color:#6a6a6a;font-weight:400}
+.spacer{flex:1}
+
+/* 弹层 */
+.overlay{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;overflow:auto}
+.overlay.on{display:flex}
+.overlay img{width:min(84vw,370px);display:block;border:1px solid var(--line-soft)}
+.overlay .hint{font:10px/1.9 var(--mono);letter-spacing:.14em;color:var(--dim);margin-top:16px;text-align:center;text-transform:uppercase}
+.overlay .close{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:18px;width:34px;height:34px;border:0;background:transparent;color:#8c8c8c;font:20px/1 var(--mono)}
+
+@media (max-height:740px){
+  #app{padding-top:calc(15px + env(safe-area-inset-top,0px))}
+  .dose{font-size:64px}
+  .durval{font-size:26px}
+  .scene{padding:10px 12px 9px}
+  .scene .nm{font-size:13px}
+  .result{margin-top:14px;padding-top:14px}
+  .kv{padding:9px 0;margin-top:12px}
+  .verdict{font-size:11.5px;margin-top:12px}
+  .legal{font-size:9.5px;line-height:1.7}
+  .label{margin-bottom:8px}
+  .scenes{gap:8px}
+  input[type=range]{margin-top:2px}
+}
+</style>
+</head>
+<body>
+<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+
+<div id="app">
+  <div class="hud">
+    <span>NOISE<b>//</b>DOSE</span>
+    <span>NIOSH / WHO</span>
+  </div>
+
+  <div class="spacer" style="flex:.35"></div>
+
+  <p class="label">场景 / Scene</p>
+  <div class="scenes" id="scenes">
+    <button class="scene" data-db="95"><span class="nm">酒吧</span><span class="db">≈ 95 dB</span></button>
+    <button class="scene on" data-db="100"><span class="nm">夜店舞池</span><span class="db">≈ 100 dB</span></button>
+    <button class="scene" data-db="105"><span class="nm">电音节</span><span class="db">≈ 105 dB</span></button>
+    <button class="scene" data-db="110"><span class="nm">音箱旁边</span><span class="db">≈ 110 dB</span></button>
+  </div>
+
+  <p class="label" style="margin-top:22px">时长 / Duration</p>
+  <div class="durhead">
+    <span class="durval"><span id="durVal">4.0</span><small>小时</small></span>
+  </div>
+  <input type="range" id="dur" min="0.5" max="8" step="0.5" value="4">
+
+  <div class="result">
+    <p class="dosecap">Equivalent Daily Dose</p>
+    <div class="dose"><span id="doseVal">16</span><span class="x">×</span></div>
+
+    <div class="barbox">
+      <div class="bar"><i id="barFill"></i></div>
+      <span class="barmark" id="barMark"></span>
+      <span class="barlbl" id="barLbl">1×</span>
+    </div>
+
+    <div class="kv"><span class="k">每日安全暴露</span><span class="v" id="safeVal">15<small>min</small></span></div>
+    <div class="kv"><span class="k">等效声压级</span><span class="v" id="lvVal">100<small>dB</small></span></div>
+
+    <p class="verdict" id="verdict">--</p>
+  </div>
+
+  <div class="spacer"></div>
+
+  <button class="btn-p" id="btnPoster">生成结果图<span class="en">EXPORT</span></button>
+  <button class="btn-t" id="btnAbout">计算方式 / METHOD</button>
+  <p class="legal">
+    依据 NIOSH/WHO 的 3 dB 交换率估算：<b>每日安全时长 = 8 小时 ÷ 2^((声压级−85)/3)</b>。
+    声压级为场景典型值，实际误差可达 ±10 dB；<b>这是暴露估算，不是听力检查</b>。
+  </p>
+</div>
+
+<div class="overlay" id="posterLayer">
+  <button class="close" id="btnClosePoster">✕</button>
+  <img id="posterImg" alt="结果图">
+  <div class="hint">长按图片保存<br>LONG-PRESS TO SAVE</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+function $(id){ return document.getElementById(id); }
+function fmt(n, d){ return n.toFixed(d == null ? 1 : d); }
+
+/* ---------- 模型 ---------- */
+var EXCHANGE = 3;      // dB 交换率（NIOSH / WHO）
+var REF_DB = 85;       // 每日 8 小时基准
+var REF_H = 8;
+
+function safeHours(db){ return REF_H / Math.pow(2, (db - REF_DB) / EXCHANGE); }
+function doseOf(db, hours){ return hours / safeHours(db); }
+
+function fmtSafe(h){
+  if(h >= 1) return { v: fmt(h, 1), u: "h" };
+  return { v: String(Math.max(1, Math.round(h * 60))), u: "min" };
+}
+function fmtDose(d){
+  if(d < 10) return fmt(d, 1);
+  if(d < 1000) return String(Math.round(d));
+  return Math.round(d / 1000) * 1000 + "+";
+}
+
+var TIERS = [
+  { max: 0.5,  tag: "安全区内",   text: "<b>这次的暴露在安全范围内。</b>偶尔一次没问题。" },
+  { max: 1,    tag: "接近上限",   text: "<b>已经贴到每日上限了。</b>再待半小时就超线。" },
+  { max: 4,    tag: "超出上限",   text: "<b>超出每日上限。</b>当晚可能出现耳鸣或耳闷，这是暂时性听阈偏移，通常 24–48 小时恢复。" },
+  { max: 20,   tag: "明显超限",   text: "<b>明显超限——但这就是标准的一晚。</b>问题不在单次，在于频率。戴降噪耳塞能把暴露时间延长 4–8 倍；连着蹦的第二天，给耳朵留一个安静的恢复日。" },
+  { max: Infinity, tag: "严重超限", text: "<b>这个量级建议改变习惯。</b>耳塞是最有效的单一措施。<b>耳鸣持续超过 48 小时，去看耳鼻喉科。</b>" }
+];
+
+function tierOf(d){
+  for(var i = 0; i < TIERS.length; i++) if(d < TIERS[i].max) return TIERS[i];
+  return TIERS[TIERS.length - 1];
+}
+
+/* ---------- 状态 ---------- */
+var S = { db: 100, hours: 4 };
+
+function render(){
+  var sh = safeHours(S.db);
+  var d = doseOf(S.db, S.hours);
+  var t = tierOf(d);
+  var st = fmtSafe(sh);
+
+  $("doseVal").textContent = fmtDose(d);
+  $("safeVal").innerHTML = st.v + "<small>" + st.u + "</small>";
+  $("lvVal").innerHTML = String(S.db) + "<small>dB</small>";
+  $("durVal").textContent = fmt(S.hours, 1);
+
+  // 剂量条：0 → 1 倍占 40%，对数映射到 100%
+  var scale = function(v){ return Math.min(1, Math.log10(1 + v) / Math.log10(1 + 64)); };
+  $("barFill").style.width = (scale(d) * 100).toFixed(1) + "%";
+  $("barMark").style.left = (scale(1) * 100).toFixed(1) + "%";
+  $("barLbl").style.left = (scale(1) * 100).toFixed(1) + "%";
+
+  $("verdict").innerHTML = t.text;
+  updatePosterThumb();
+}
+
+function updatePosterThumb(){ /* 预留给海报，无需实时 */ }
+
+/* ---------- 交互 ---------- */
+Array.prototype.forEach.call($("scenes").children, function(b){
+  b.addEventListener("click", function(){
+    Array.prototype.forEach.call($("scenes").children, function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    S.db = parseInt(b.getAttribute("data-db"), 10);
+    render();
+  });
+});
+$("dur").addEventListener("input", function(e){
+  S.hours = parseFloat(e.target.value);
+  render();
+});
+
+/* ---------- 海报 ---------- */
+function buildPoster(){
+  var sh = safeHours(S.db), d = doseOf(S.db, S.hours), t = tierOf(d), st = fmtSafe(sh);
+  var W = 750, H = 1334;
+  var c = document.createElement("canvas"); c.width = W; c.height = H;
+  var x = c.getContext("2d");
+
+  x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
+  x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 1;
+  x.strokeRect(30, 30, W - 60, H - 60);
+
+  x.textAlign = "left";
+  x.fillStyle = "#fff"; x.font = "600 22px Menlo,Consolas,monospace";
+  x.fillText("NOISE//DOSE", 62, 96);
+  x.fillStyle = "#5a5a5a"; x.font = "400 15px Menlo,Consolas,monospace"; x.textAlign = "right";
+  x.fillText("NIOSH / WHO 3 dB", W - 62, 96);
+  x.strokeStyle = "rgba(255,255,255,.14)";
+  x.beginPath(); x.moveTo(62, 122); x.lineTo(W - 62, 122); x.stroke();
+
+  x.textAlign = "left";
+  x.fillStyle = "#5a5a5a"; x.font = "400 14px Menlo,Consolas,monospace";
+  x.fillText("EQUIVALENT DAILY DOSE", 62, 182);
+
+  var dt = fmtDose(d);
+  x.fillStyle = "#fff"; x.font = "500 190px Menlo,Consolas,monospace";
+  x.fillText(dt, 56, 350);
+  var w = x.measureText(dt).width;
+  x.fillStyle = "#8c8c8c"; x.font = "400 64px Menlo,Consolas,monospace";
+  x.fillText("×", 56 + w + 14, 350);
+
+  x.fillStyle = "#6a6a6a"; x.font = "400 20px Menlo,Consolas,monospace";
+  x.fillText(S.db + " dB  ×  " + fmt(S.hours, 1) + " h", 62, 402);
+
+  var gy = 460, gh = 100;
+  x.strokeStyle = "rgba(255,255,255,.16)";
+  x.beginPath(); x.moveTo(62, gy); x.lineTo(W - 62, gy); x.stroke();
+  x.beginPath(); x.moveTo(62, gy + gh); x.lineTo(W - 62, gy + gh); x.stroke();
+  var cols = [["SAFE LIMIT", st.v + " " + st.u], ["SCENE", sceneName(S.db)], ["STATUS", t.tag]];
+  var cw = (W - 124) / 3;
+  cols.forEach(function(col, i){
+    var cx = 62 + cw * i;
+    if(i > 0){ x.beginPath(); x.moveTo(cx, gy); x.lineTo(cx, gy + gh); x.stroke(); }
+    x.fillStyle = "#5a5a5a"; x.font = "400 13px Menlo,Consolas,monospace";
+    x.fillText(col[0], cx + 16, gy + 34);
+    x.fillStyle = "#fff"; x.font = "500 26px -apple-system,\"PingFang SC\",sans-serif";
+    x.fillText(col[1], cx + 16, gy + 76);
+  });
+
+  x.fillStyle = "#fff"; x.font = "500 30px -apple-system,\"PingFang SC\",sans-serif";
+  x.fillText(tierHeadline(d), 62, 640);
+
+  x.fillStyle = "#7a7a7a"; x.font = "400 22px -apple-system,\"PingFang SC\",sans-serif";
+  wrapText(x, tierBody(d), 62, 686, W - 124, 38);
+
+  x.strokeStyle = "rgba(255,255,255,.12)";
+  x.beginPath(); x.moveTo(62, 850); x.lineTo(W - 62, 850); x.stroke();
+  x.fillStyle = "#4a4a4a"; x.font = "400 15px Menlo,Consolas,monospace";
+  x.fillText("85 dB = 8 h     95 dB = 47 min     105 dB = 4.7 min", 62, 890);
+  x.fillStyle = "#3f3f3f"; x.font = "400 15px Menlo,Consolas,monospace";
+  x.fillText("110 dB = 1.5 min", 62, 918);
+
+  var qy = 1080;
+  x.strokeStyle = "rgba(255,255,255,.2)";
+  x.setLineDash([4, 4]); x.strokeRect(62, qy, 148, 148); x.setLineDash([]);
+  x.fillStyle = "#3f3f3f"; x.font = "400 13px -apple-system,\"PingFang SC\",sans-serif"; x.textAlign = "center";
+  x.fillText("公众号二维码", 136, qy + 70);
+  x.fillText("替换 qr.png", 136, qy + 92);
+  x.textAlign = "left";
+
+  x.fillStyle = "#fff"; x.font = "500 26px -apple-system,\"PingFang SC\",sans-serif";
+  x.fillText("算算你的噪声剂量", 236, qy + 58);
+  x.fillStyle = "#5a5a5a"; x.font = "400 17px Menlo,Consolas,monospace";
+  x.fillText("30 SEC · NO AUDIO NEEDED", 236, qy + 92);
+
+  x.fillStyle = "#333"; x.font = "400 14px -apple-system,\"PingFang SC\",sans-serif";
+  x.fillText("暴露估算，非听力检查 · NOT A HEARING TEST", 62, H - 52);
+
+  return c.toDataURL("image/png");
+}
+
+function sceneName(db){
+  return { 95: "酒吧", 100: "夜店", 105: "电音节", 110: "音箱旁" }[db] || "—";
+}
+function tierHeadline(d){
+  if(d < 0.5) return "在安全区内。";
+  if(d < 1) return "贴着每日上限。";
+  return "剂量是上限的 " + fmtDose(d) + " 倍。";
+}
+function tierBody(d){
+  if(d < 0.5) return "偶尔一次没问题。";
+  if(d < 1) return "再待半小时就超线。";
+  if(d < 4) return "当晚可能耳鸣或耳闷，通常 24–48 小时恢复。";
+  if(d < 20) return "标准的一晚。戴降噪耳塞能把暴露时间延长 4–8 倍。";
+  return "建议改变习惯。耳鸣持续超过 48 小时，去看耳鼻喉科。";
+}
+function wrapText(ctx, text, x0, y0, maxW, lh){
+  var line = "", y = y0;
+  for(var i = 0; i < text.length; i++){
+    var test = line + text[i];
+    if(ctx.measureText(test).width > maxW && line){
+      ctx.fillText(line, x0, y); y += lh; line = text[i];
+    }else line = test;
+  }
+  if(line) ctx.fillText(line, x0, y);
+}
+
+$("btnPoster").addEventListener("click", function(){
+  $("posterImg").src = buildPoster();
+  $("posterLayer").classList.add("on");
+});
+$("btnClosePoster").addEventListener("click", function(){ $("posterLayer").classList.remove("on"); });
+
+$("btnAbout").addEventListener("click", function(){
+  alert(
+    "每日安全暴露 = 8 小时 ÷ 2^((声压级 − 85) / 3)\n\n" +
+    "这是 NIOSH / WHO 的 3 dB 交换率模型：声压每增加 3 dB，允许暴露时间减半。\n\n" +
+    "场景声压取典型值，实际场地的误差可达 ±10 dB。这个数字用于比较不同场景的相对风险，不用于判断个人听力状况。"
+  );
+});
+
+render();
+
+(function(){
+  var m = /[?&]dev=(\w+)/.exec(location.search);
+  if(m && m[1] === "poster") $("btnPoster").click();
+})();
+
+})();
+</script>
+</body>
+</html>
